@@ -1,0 +1,75 @@
+#include <SPI.h>
+#include <MFRC522.h>
+
+// ==================== DEFINICIONES DE PINES ====================
+// Para ESP32 (cambia los pines según tu conexión)
+#define RST_PIN   4   // GPIO4 como RST
+#define SS_PIN    5   // GPIO5 como CS (SDA)
+
+// Para Arduino Nano/Mega (descomenta y comenta las de ESP32)
+// #define RST_PIN   9
+// #define SS_PIN    10
+
+// ==================== OBJETO GLOBAL ====================
+MFRC522 rfid(SS_PIN, RST_PIN);
+
+// ==================== SETUP ====================
+void setup() {
+  Serial.begin(115200);  // ESP32 usa 115200, Arduino usa 9600
+  
+  SPI.begin();
+  rfid.PCD_Init();
+  
+  Serial.println("\n========================================");
+  Serial.println("   LECTOR RFID RC522");
+  Serial.println("========================================");
+  
+  // Mostrar versión del chip
+  byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+  Serial.print("Version del chip: 0x");
+  Serial.println(version, HEX);
+  
+  if(version == 0x92 || version == 0x91 || version == 0x7B) {
+    Serial.println("[OK] Sensor funcionando correctamente");
+  } else {
+    Serial.println("[ERROR] Version desconocida - Verifique conexiones");
+  }
+  
+  Serial.println("========================================");
+  Serial.println("Acerca una tarjeta al lector...\n");
+}
+
+// ==================== LOOP ====================
+void loop() {
+  // Verificar si hay una tarjeta cerca
+  if(!rfid.PICC_IsNewCardPresent()) {
+    delay(50);
+    return;
+  }
+  
+  // Leer UID de la tarjeta
+  if(!rfid.PICC_ReadCardSerial()) {
+    return;
+  }
+  
+  // Mostrar UID encontrado
+  Serial.print("\n[RFID] Tarjeta detectada! UID: ");
+  for(byte i = 0; i < rfid.uid.size; i++) {
+    Serial.print(rfid.uid.uidByte[i], HEX);
+    if(i < rfid.uid.size - 1) Serial.print("-");
+  }
+  Serial.println();
+  
+  // Mostrar en formato para copiar
+  Serial.print("Codigo para tu programa: {0x");
+  for(byte i = 0; i < rfid.uid.size; i++) {
+    Serial.print(rfid.uid.uidByte[i], HEX);
+    if(i < rfid.uid.size - 1) Serial.print(", 0x");
+  }
+  Serial.println("}");
+  Serial.println("------------------------");
+  
+  // Detener comunicación con la tarjeta
+  rfid.PICC_HaltA();
+  rfid.PCD_StopCrypto1();
+}
